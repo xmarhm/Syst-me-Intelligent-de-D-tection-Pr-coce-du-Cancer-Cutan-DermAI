@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DermAI — Prédiction + Grad-CAM</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --muted:#9fb0d0;
+      --text:#eaf0ff;
+      --accent:#21c7a8;
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 10%, #1b2b57 0%, var(--bg) 45%, #070b14 100%);
+      color:var(--text);
+      padding:28px;
+    }
+
+    .wrap{ max-width: 980px; margin: 0 auto; }
+
+    .header{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom:18px;
+    }
+
+    .title{ line-height:1.1; }
+    .title h1{ margin:0; font-size: 28px; letter-spacing:.2px; }
+    .title p{ margin:8px 0 0; color:var(--muted); font-size: 14px; }
+
+    .badge{
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      padding:6px 10px;
+      border-radius: 999px;
+      white-space:nowrap;
+    }
+
+    .panel{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      padding:18px;
+      box-shadow: var(--shadow);
+    }
+
+    /* ✅ plus de dashboard => une seule colonne */
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:16px;
+    }
+
+    .card{
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      padding:14px;
+    }
+
+    .section-title{
+      margin:0 0 10px;
+      font-size: 15px;
+      color: #dbe7ff;
+      letter-spacing:.2px;
+    }
+    
+
+    .row{ display:flex; gap:12px; flex-wrap:wrap; }
+
+    .btn{
+      appearance:none;
+      border:none;
+      cursor:pointer;
+      padding:12px 14px;
+      border-radius: 14px;
+      font-weight: 650;
+      letter-spacing:.2px;
+      color:#07121e;
+      background: var(--accent);
+      flex:1;
+      min-width: 180px;
+      transition: transform .05s ease, filter .15s ease;
+    }
+    .btn:hover{ filter: brightness(1.05); }
+    .btn:active{ transform: translateY(1px); }
+    .btn:disabled{ opacity:.55; cursor:not-allowed; }
+
+    .file{
+      width:100%;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.10);
+    }
+    .file input{ width:100%; color: var(--muted); }
+
+    .result{
+      margin-top:12px;
+      padding:12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.10);
+      min-height: 52px;
+      color: var(--text);
+    }
+
+    .kv{
+      display:grid;
+      grid-template-columns: 1fr auto;
+      gap:8px 12px;
+      align-items:center;
+      font-size: 14px;
+    }
+
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      font-size: 12px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color: var(--muted);
+    }
+    .pill.ok{ color:#c8ffe9; border-color: rgba(33,199,168,.35); }
+    .pill.warn{ color:#fff7cc; border-color: rgba(245,158,11,.35); }
+    .pill.bad{ color:#ffd0d0; border-color: rgba(239,68,68,.35); }
+
+    /* ✅ Visualisation centrée (toute la cellule) */
+    .vizwrap{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      margin-top:14px;
+    }
+
+    .twoimg{
+      width:100%;
+      display:flex;
+      justify-content:center;
+      align-items:stretch;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+
+    .imgbox{
+      width: 360px;
+      max-width: 100%;
+      overflow:hidden;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.03);
+    }
+
+    .imgbox img{ width:100%; display:block; }
+
+    .imgcap{
+      padding:10px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      border-top: 1px solid rgba(255,255,255,.08);
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    @media (max-width: 860px){
+      .twoimg{ flex-direction:column; align-items:center; }
+      .imgbox{ width: 100%; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="title">
+        <h1>DermAI</h1>
+        <p>Prédiction (cancer / noncancer) </p>
+      </div>
+      <div class="badge"></div>
+    </div>
+
+    <div class="panel grid">
+      <div class="card">
+        <h3 class="section-title">Charger une image</h3>
+
+        <div class="file">
+          <input type="file" id="imageInput" accept="image/png, image/jpeg" />
+          <span class="badge" id="fileBadge">Aucun fichier</span>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <button class="btn" id="btnPredict" onclick="sendImage()">Envoyer pour prédiction</button>
+        </div>
+       <div class="row" style="margin-top:12px;">
+  <button class="btn secondary"
+          onclick="window.location.href='dashboard.html'">
+    Dashboard médecin
+  </button>
+</div>
+
+
+        <div class="result" id="result">
+          <div class="kv">
+            <span>Statut</span>
+            <span class="pill">En attente</span>
+          </div>
+        </div>
+
+        <div class="vizwrap">
+          <h3 class="section-title" style="width:100%;">Visualisation</h3>
+
+          <div class="twoimg">
+            <div class="imgbox">
+              <img id="preview" alt="Image sélectionnée" style="display:none;">
+              <div class="imgcap">
+                <span>Image</span>
+                <span class="badge" id="imgInfo">—</span>
+              </div>
+            </div>
+
+            <div class="imgbox">
+              <img id="gradcamImage" alt="Heatmap Grad-CAM" style="display:none;">
+              <div class="imgcap">
+                <span>Grad-CAM</span>
+                <span class="badge" id="camInfo">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8001";
+
+    function setLoading(isLoading, html) {
+      document.getElementById("btnPredict").disabled = isLoading;
+      if (html !== undefined) document.getElementById("result").innerHTML = html;
+    }
+
+    function getSelectedFile() {
+      const fi = document.getElementById("imageInput");
+      return fi.files && fi.files[0] ? fi.files[0] : null;
+    }
+
+    function pill(label, kind){
+      return `<span class="pill ${kind||""}">${label}</span>`;
+    }
+
+    document.getElementById("imageInput").addEventListener("change", () => {
+      const file = getSelectedFile();
+      const badge = document.getElementById("fileBadge");
+      const preview = document.getElementById("preview");
+      const imgInfo = document.getElementById("imgInfo");
+
+      const cam = document.getElementById("gradcamImage");
+      const camInfo = document.getElementById("camInfo");
+      cam.style.display = "none";
+      cam.src = "";
+      camInfo.textContent = "—";
+
+      if (!file) {
+        badge.textContent = "Aucun fichier";
+        preview.style.display = "none";
+        preview.src = "";
+        imgInfo.textContent = "—";
+        return;
+      }
+
+      badge.textContent = `${Math.round(file.size/1024)} KB`;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      imgInfo.textContent = file.name;
+    });
+
+    async function sendImage() {
+      const file = getSelectedFile();
+      const cam = document.getElementById("gradcamImage");
+      const camInfo = document.getElementById("camInfo");
+
+      cam.style.display = "none";
+      cam.src = "";
+      camInfo.textContent = "—";
+
+      if (!file) {
+        setLoading(false, `<div class="kv"><span>Statut</span>${pill("Choisir une image", "warn")}</div>`);
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      setLoading(true, `<div class="kv"><span>Statut</span>${pill("Analyse en cours…", "")}</div>`);
+
+      try {
+        const res = await fetch(`${API_BASE}/predict`, { method:"POST", body: formData });
+        const data = await res.json();
+
+        if (!res.ok) {
+          setLoading(false, `<div class="kv"><span>Erreur</span>${pill(data.detail || res.status, "bad")}</div>`);
+          return;
+        }
+
+        const probaPct = (data.proba * 100);
+        let statusKind = "ok";
+        if (probaPct >= 50) statusKind = "bad";
+        else if (probaPct >= 25) statusKind = "warn";
+
+        setLoading(false, `
+          <div class="kv">
+            <span>Résultat</span>${pill(data.label, statusKind)}
+            <span>Probabilité cancer</span><b>${probaPct.toFixed(2)}%</b>
+          </div>
+        `);
+
+        if (data.gradcam) {
+          cam.src = data.gradcam;
+          cam.style.display = "block";
+          camInfo.textContent = "overlay.png";
+        }
+
+      } catch (e) {
+        setLoading(false, `<div class="kv"><span>Erreur</span>${pill(String(e), "bad")}</div>`);
+      } finally {
+        document.getElementById("btnPredict").disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

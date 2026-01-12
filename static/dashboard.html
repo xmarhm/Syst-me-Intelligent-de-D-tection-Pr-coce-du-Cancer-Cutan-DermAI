@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard Médecin — DermAI</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#101a2e;
+      --card:#0f1a30;
+      --muted:#9fb0d0;
+      --text:#eaf0ff;
+      --accent:#21c7a8;
+      --accent2:#3b82f6;
+      --danger:#ef4444;
+      --ok:#22c55e;
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+      --border: rgba(255,255,255,.10);
+      --soft: rgba(255,255,255,.06);
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 10%, #1b2b57 0%, var(--bg) 45%, #070b14 100%);
+      color:var(--text);
+      padding:28px;
+    }
+
+    .wrap{ max-width: 1200px; margin: 0 auto; }
+
+    .header{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom:18px;
+    }
+
+    .title{ line-height:1.1; }
+    .title h1{ margin:0; font-size: 28px; letter-spacing:.2px; }
+    .title p{ margin:8px 0 0; color:var(--muted); font-size: 14px; }
+
+    .badge{
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      padding:6px 10px;
+      border-radius: 999px;
+      white-space:nowrap;
+    }
+
+    .panel{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      padding:18px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Actions */
+    .actions{
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+      margin-bottom:16px;
+    }
+
+    .btn{
+      appearance:none;
+      border:none;
+      cursor:pointer;
+      padding:12px 14px;
+      border-radius: 14px;
+      font-weight: 650;
+      letter-spacing:.2px;
+      color:#07121e;
+      background: var(--accent);
+      transition: transform .05s ease, filter .15s ease;
+      text-decoration:none;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      min-width: 170px;
+    }
+    .btn:hover{ filter: brightness(1.05); }
+    .btn:active{ transform: translateY(1px); }
+
+    .btn.secondary{
+      background: rgba(255,255,255,.10);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,.10);
+    }
+
+    /* Cards */
+    .card{
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      padding:14px;
+    }
+
+    .section-title{
+      margin:0 0 10px;
+      font-size: 15px;
+      color: #dbe7ff;
+      letter-spacing:.2px;
+    }
+
+    /* Stats */
+    .stats{
+      display:grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap:12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 980px){
+      .stats{ grid-template-columns: 1fr; }
+    }
+
+    .stat{
+      padding:14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.10);
+    }
+    .stat .k{ color:var(--muted); font-size: 12px; }
+    .stat .v{ font-size: 26px; font-weight: 900; margin-top: 6px; }
+
+    /* Charts */
+    .charts{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      margin-bottom:14px;
+    }
+    @media (max-width: 980px){
+      .charts{ grid-template-columns: 1fr; }
+    }
+
+    canvas{
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    /* Table */
+    .tablewrap{
+      overflow:auto;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+    }
+
+    table{
+      width:100%;
+      border-collapse: collapse;
+      min-width: 920px;
+    }
+
+    th{
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: rgba(255,255,255,.06);
+      color: #dbe7ff;
+      padding: 14px;
+      font-weight: 650;
+      font-size: 13px;
+      text-align: left;
+      white-space: nowrap;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      backdrop-filter: blur(6px);
+    }
+
+    td{
+      padding: 14px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      vertical-align: middle;
+      color: var(--text);
+    }
+
+    tr:nth-child(even){
+      background: rgba(255,255,255,.02);
+    }
+
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      padding:6px 10px;
+      border-radius:999px;
+      font-size: 12px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .3px;
+    }
+    .pill.cancer{ color:#ffd0d0; border-color: rgba(239,68,68,.35); }
+    .pill.non-cancer{ color:#c8ffe9; border-color: rgba(34,197,94,.35); }
+
+    .high{ color:#ffd0d0; font-weight: 800; }
+    .medium{ color:#fff7cc; font-weight: 800; }
+    .low{ color:#c8ffe9; font-weight: 800; }
+
+    img.thumb{
+      width: 62px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: 0 8px 18px rgba(0,0,0,.35);
+    }
+
+    .btn-link{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding:10px 12px;
+      border-radius: 12px;
+      text-decoration:none;
+      font-size: 12px;
+      white-space: nowrap;
+      background: rgba(33,199,168,.12);
+      border: 1px solid rgba(33,199,168,.28);
+      color: #c8ffe9;
+      font-weight: 700;
+    }
+
+    /* Modal */
+    #imageModal{
+      display:none;
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,0.85);
+      z-index:9999;
+      justify-content:center;
+      align-items:center;
+      padding: 18px;
+    }  .btn.danger{
+  background: var(--danger);
+  color: white;
+  border: 1px solid rgba(239,68,68,.35);
+}
+.btn.danger:hover{
+  filter: brightness(1.05);
+}
+
+
+    #imageModal img{
+      max-width: 92%;
+      max-height: 92%;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 0 25px rgba(0,0,0,.9);
+    }
+
+    @media print{
+      .actions { display:none !important; }
+      body { background:white; color:black; padding:0; }
+      .panel, .card, canvas, .tablewrap { box-shadow:none !important; border:1px solid #ddd !important; }
+      th, td { color:black !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="title">
+        <h1>Dashboard Médecin</h1>
+        <p>Tableau de bord clinique — Aide à la décision dermatologique</p>
+      </div>
+      <div class="badge">DermAI</div>
+    </div>
+
+    <div class="panel" id="printArea">
+      <div class="actions">
+        <button class="btn danger" onclick="logout()">Déconnexion</button>
+        <a class="btn secondary" href="/static/index.html">Nouvelle analyse</a>
+        <button class="btn secondary" onclick="refreshDashboard()">Actualiser</button>
+        <button class="btn" onclick="window.print()">Exporter (PDF)</button>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats">
+        <div class="stat">
+          <div class="k">Analyses effectuées</div>
+          <div class="v" id="totalCount">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Cas prédits cancer</div>
+          <div class="v" id="cancerCount">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Cas prédits non cancer</div>
+          <div class="v" id="nonCancerCount">—</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts">
+        <div class="card">
+          <h3 class="section-title">Répartition des diagnostics</h3>
+          <canvas id="pieChart"></canvas>
+        </div>
+        <div class="card">
+          <h3 class="section-title">Niveau de confiance</h3>
+          <canvas id="confidenceChart"></canvas>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="card">
+        <h3 class="section-title">Historique récent</h3>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Diagnostic</th>
+                <th>Probabilité</th>
+                <th>Confiance</th>
+                <th>Image</th>
+                <th>Grad-CAM</th>
+                <th>PDF</th>
+              </tr>
+            </thead>
+            <tbody id="historyTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL IMAGE -->
+  <div id="imageModal" onclick="closeModal()">
+    <img id="modalImg" alt="Image">
+  </div>
+
+  <script>
+    // Si servi via FastAPI (/static/dashboard.html), API="" fonctionne si l'API est sur le même domaine/port
+    // Sinon mets: const API = "http://127.0.0.1:8001";
+    const API = "";
+
+    let pieChartInstance = null;
+    let confChartInstance = null;
+
+    function openModal(src) {
+      document.getElementById("modalImg").src = src;
+      document.getElementById("imageModal").style.display = "flex";
+    }
+
+    function closeModal() {
+      document.getElementById("imageModal").style.display = "none";
+    }
+
+    function refreshDashboard(){
+      loadDashboard();
+    }
+
+    function mkChartDefaults(){
+      Chart.defaults.color = "#eaf0ff";
+      Chart.defaults.borderColor = "rgba(255,255,255,.12)";
+      Chart.defaults.font.family = 'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    }
+
+    async function loadDashboard() {
+      mkChartDefaults();
+
+      const res = await fetch(`${API}/dashboard`);
+      const data = await res.json();
+
+      const total = data.total_images || 0;
+      const cancerPct = data.cancer_pct || 0;
+      const nonCancerPct = data.non_cancer_pct || 0;
+
+      document.getElementById("totalCount").innerText = total;
+
+      document.getElementById("cancerCount").innerText =
+        Math.round(total * cancerPct / 100);
+
+      document.getElementById("nonCancerCount").innerText =
+        Math.round(total * nonCancerPct / 100);
+
+      // Charts (éviter doublons)
+      if (pieChartInstance) pieChartInstance.destroy();
+      if (confChartInstance) confChartInstance.destroy();
+
+      pieChartInstance = new Chart(document.getElementById("pieChart"), {
+        type: "pie",
+        data: {
+          labels: ["Cancer", "Non cancer"],
+          datasets: [{
+            data: [cancerPct, nonCancerPct],
+            backgroundColor: ["#ef4444", "#22c55e"],
+            borderColor: "rgba(255,255,255,.12)",
+            borderWidth: 1
+          }]
+        },
+        options: {
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 14 } }
+          }
+        }
+      });
+
+      let high = 0, mid = 0, low = 0;
+      (data.latest || []).forEach(p => {
+        if (p.probability >= 0.9) high++;
+        else if (p.probability >= 0.4) mid++;
+        else low++;
+      });
+
+      confChartInstance = new Chart(document.getElementById("confidenceChart"), {
+        type: "bar",
+        data: {
+          labels: ["> 90 %", "40–60 %", "< 40 %"],
+          datasets: [{
+            label: "Nombre de cas",
+            data: [high, mid, low],
+            backgroundColor: ["#ef4444", "#f59e0b", "#22c55e"],
+            borderColor: "rgba(255,255,255,.12)",
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: "rgba(255,255,255,.08)" } },
+            y: { beginAtZero: true, grid: { color: "rgba(255,255,255,.08)" } }
+          }
+        }
+      });
+
+      // Table
+      const tbody = document.getElementById("historyTable");
+      tbody.innerHTML = "";
+
+      (data.latest || []).forEach(p => {
+        const conf =
+          p.probability >= 0.9 ? "Élevée" :
+          p.probability >= 0.4 ? "Moyenne" : "Faible";
+
+        const confClass =
+          p.probability >= 0.9 ? "high" :
+          p.probability >= 0.4 ? "medium" : "low";
+
+        const diagClass = (p.label === "cancer") ? "cancer" : "non-cancer";
+
+        tbody.innerHTML += `
+          <tr>
+            <td>${p.date ?? "—"}</td>
+            <td><span class="pill ${diagClass}">${p.label ?? "—"}</span></td>
+            <td>${(Number(p.probability || 0) * 100).toFixed(2)} %</td>
+            <td class="${confClass}">${conf}</td>
+            <td>
+              ${
+                p.image_url
+                  ? `<img class="thumb" src="${API}${p.image_url}" onclick="openModal('${API}${p.image_url}')">`
+                  : "—"
+              }
+            </td>
+            <td>
+              ${
+                p.gradcam_url
+                  ? `<img class="thumb" src="${API}${p.gradcam_url}" onclick="openModal('${API}${p.gradcam_url}')">`
+                  : "—"
+              }
+            </td>
+            <td>
+              ${p.id ? `<a class="btn-link" href="${API}/report/${p.id}">Télécharger</a>` : "—"}
+            </td>
+          </tr>
+        `;
+      });
+    }
+    async function logout(){
+  try{
+    await fetch(`${API}/logout`, {
+      method: "POST",
+      credentials: "include"
+    });
+  } finally {
+    window.location.href = "/static/login.html";
+  }
+}
+
+
+    loadDashboard();
+  </script>
+</body>
+</html>
